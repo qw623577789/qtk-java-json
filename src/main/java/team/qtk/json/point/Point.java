@@ -2,11 +2,8 @@ package team.qtk.json.point;
 
 import com.fasterxml.jackson.core.PrettyPrinter;
 import com.fasterxml.jackson.databind.JsonNode;
-import lombok.Builder;
-import lombok.Data;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.SneakyThrows;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.*;
 import team.qtk.json.JSON;
 import team.qtk.json.JsonStringifyPrettyPrinter;
 import team.qtk.json.node.Node;
@@ -234,7 +231,27 @@ public class Point {
         return new Object[]{ parentPointKey, lastPointKey, isArrayKey };
     }
 
+    /**
+     * 判断是否为根节点上的简单 key 路径: ".field" 形式, 不含嵌套点和数组下标
+     */
+    private static boolean isSimpleRootKey(String point) {
+        if (point == null || point.length() < 2 || point.charAt(0) != '.') return false;
+        for (int i = 1; i < point.length(); i++) {
+            char c = point.charAt(i);
+            if (!(Character.isLetterOrDigit(c) || c == '_' || c == '$')) return false;
+        }
+        return true;
+    }
+
     public JSON delete() {
+        // 快速路径: 根节点上的简单 key 删除(.field 且无数组下标/嵌套), 跳过 getParentPointKey 的正则解析
+        if (this.breadcrumb.isEmpty() && isSimpleRootKey(this.point)) {
+            if (this.instance instanceof ObjectNode objectNode) {
+                objectNode.remove(this.point.substring(1));
+            }
+            return this.jsonHelper;
+        }
+
         String absoluteBreadcrumb = this.breadcrumb + this.point;
 
         Object[] parentKeyInfo = this.getParentPointKey(absoluteBreadcrumb);
